@@ -1,0 +1,191 @@
+/* ================= BASE ================= */
+* {
+  box-sizing: border-box;
+}
+
+html, body, #root {
+  min-height: 100vh; /* corrigido */
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  background-color: #f4f6f9;
+}
+
+/* ================= LAYOUT PRINCIPAL ================= */
+.app-container {
+  display: flex;
+  width: 100%;
+  min-height: 100vh; /* corrigido */
+}
+
+/* SIDEBAR (caso exista) */
+.sidebar {
+  width: 260px;
+  flex-shrink: 0;
+}
+
+/* CONTEÚDO PRINCIPAL */
+.main-content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  width: 100%;
+}
+
+/* WRAPPER */
+.content-wrapper {
+  flex: 1;
+  padding: 20px;
+  width: 100%;
+  overflow-x: hidden; /* evita scroll lateral bugado */
+}
+
+/* GRID PRINCIPAL (CORRIGIDO) */
+.content-container {
+  display: grid;
+  grid-template-columns: 1fr; /* REMOVIDO 260px */
+  gap: 20px;
+  width: 100%;
+}
+
+/* ================= FILTROS ================= */
+.filter-container {
+  background: white;
+  border-radius: 8px;
+  padding: 16px;
+  border-left: 4px solid var(--primary-color);
+  box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+  height: fit-content;
+  position: sticky;
+  top: 16px;
+}
+
+.courses-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-height: 120px;
+  overflow-y: auto;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #eee;
+}
+
+.course-tag {
+  cursor: pointer;
+  padding: 6px 12px;
+  border-radius: 20px;
+  background: #e0e0e0;
+  white-space: nowrap;
+  transition: 0.2s;
+}
+
+.course-tag.selected {
+  background: var(--accent);
+  color: white;
+}
+
+/* ================= TABELA ================= */
+.table-container {
+  background: white;
+  border-radius: 8px;
+  padding: 16px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+  width: 100%;
+  overflow-x: auto;
+}
+
+.notas-table {
+  width: 100%;
+  min-width: 800px;
+  border-collapse: collapse;
+}
+
+.table-header {
+  background: linear-gradient(135deg, var(--primary-color) 0%, #003d5c 100%);
+  color: white;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
+.table-header th {
+  padding: 12px;
+}
+
+.notas-table td {
+  padding: 12px 10px;
+  border-bottom: 1px solid #eee;
+}
+
+.col-nome {
+  position: sticky;
+  left: 0;
+  background: white;
+  z-index: 5;
+  min-width: 160px;
+}
+
+.col-average {
+  position: sticky;
+  right: 0;
+  background: white;
+  z-index: 5;
+  min-width: 100px;
+}
+
+/* ================= ELEMENTOS ================= */
+.grade-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 6px;
+  border-radius: 6px;
+}
+
+.grade-value {
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.average-badge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 45px;
+  height: 45px;
+  border-radius: 50%;
+  font-weight: bold;
+  background: #f0f0f0;
+}
+
+/* ================= RESPONSIVO ================= */
+@media (max-width: 1024px) {
+  .content-container {
+    grid-template-columns: 1fr;
+  }
+
+  .filter-container {
+    position: static;
+  }
+}
+
+/* MOBILE */
+@media (max-width: 768px) {
+  .app-container {
+    flex-direction: column;
+  }
+
+  .sidebar {
+    width: 100%;
+  }
+
+  .main-content {
+    width: 100%;
+  }
+
+  .notas-table {
+    font-size: 0.85rem;
+    min-width: 600px;
+  }
+}

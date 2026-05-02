@@ -1,0 +1,344 @@
+:root {
+  --primary-color: #005580;
+  --text-primary: #333;
+  --text-secondary: #666;
+  --border-color: #ddd;
+  --transition: all 0.3s ease;
+}
+
+/* NotasPanel Styles */
+.notas-panel {
+  width: 100%;
+  background: #f8f9fa;
+  min-height: auto;
+}
+
+/* ============ SEÇÃO SUPERIOR - SELEÇÃO ============ */
+.selection-section {
+  background: white;
+  border-bottom: 2px solid var(--border-color);
+  padding: 24px;
+  position: relative;
+  z-index: 100;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+}
+
+.cascade-selectors {
+  
+  width: 100%;
+}
+
+.cascade-selectors h2 {
+  margin: 0 0 16px 0;
+  color: var(--primary-color);
+  font-size: 18px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Linha de Selectors */
+.selectors-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.selector-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.selector-group label {
+  font-weight: 600;
+  color: var(--text-primary);
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.selector-group select {
+  padding: 10px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  font-size: 14px;
+  background: white;
+  cursor: pointer;
+  transition: var(--transition);
+  font-family: inherit;
+}
+
+.selector-group select:hover:not(:disabled) {
+  border-color: var(--primary-color);
+}
+
+.selector-group select:focus {
+  outline: none;
+  border-color: var(--primary-color);
+  box-shadow: 0 0 0 3px rgba(0, 85, 128, 0.1);
+}
+
+.selector-group select:disabled {
+  background: #f5f5f5;
+  color: #999;
+  cursor: not-allowed;
+}
+
+/* Courses Selection */
+.courses-selection {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-color);
+}
+
+.courses-selection label {
+  display: block;
+  margin-bottom: 10px;
+  color: var(--text-primary);
+  font-weight: 600;
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.courses-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+/* Isso força qualquer elemento dentro do wrapper a usar a largura total */
+.content-wrapper > * {
+  width: 100% !important;
+  max-width: none !important;
+  margin: 0 !important;
+}
+
+.course-tag {
+  padding: 8px 14px;
+  border-radius: 20px;
+  cursor: pointer;
+  font-size: 13px;
+  border: 2px solid var(--primary-color);
+  background: white;
+  color: var(--primary-color);
+  transition: all var(--transition);
+  font-weight: 500;
+  user-select: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 280px;
+}
+
+.course-tag:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 85, 128, 0.15);
+}
+
+.course-tag.selected {
+  background: var(--primary-color);
+  color: white;
+  box-shadow: 0 4px 12px rgba(0, 85, 128, 0.25);
+}
+
+/* ============ SEÇÃO PRINCIPAL - CONTEÚDO ============ */
+.content-container {
+  padding: 24px;
+  display: grid;
+  grid-template-columns: 280px 1fr;
+  gap: 24px;
+
+  width: 100%;
+  max-width: 100%;
+  min-width: 0; /* 👈 ESSENCIAL */
+}
+
+/* Container de Filtros */
+.filter-container {
+  background: white;
+  border-radius: 8px;
+  padding: 20px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  height: fit-content;
+  position: sticky;
+  top: 24px;
+  max-height: calc(100vh - 120px);
+  overflow-y: auto;
+}
+
+/* Container de Tabela */
+.table-container {
+  background: white;
+  border-radius: 8px;
+  padding: 24px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  position: relative;
+  z-index: 2;
+  overflow-x: auto;
+}
+
+/* Info Messages */
+.info-message {
+  padding: 12px 16px;
+  border-radius: 6px;
+  margin-top: 12px;
+  font-size: 13px;
+  background: rgba(0, 85, 128, 0.08);
+  color: var(--primary-color);
+  border-left: 4px solid var(--primary-color);
+}
+
+.info-message.warning {
+  background: rgba(255, 193, 7, 0.1);
+  color: #856404;
+  border-left-color: #ffc107;
+}
+
+/* Loading State */
+.loading-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 60px 20px;
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+
+.spinner {
+  width: 40px;
+  height: 40px;
+  border: 4px solid #f3f3f3;
+  border-top: 4px solid var(--primary-color);
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+  margin-bottom: 16px;
+}
+
+@keyframes spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+/* ============ RESPONSIVIDADE ============ */
+
+/* Tablets */
+@media (max-width: 1024px) {
+  .content-container {
+    grid-template-columns: 1fr;
+  }
+
+  .filter-container {
+    position: static;
+    top: auto;
+    max-height: none;
+    sticky: none;
+  }
+
+  .selectors-row {
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  }
+}
+
+/* Tablets Pequenos */
+@media (max-width: 768px) {
+  .selection-section {
+    padding: 16px;
+  }
+
+  .cascade-selectors h2 {
+    font-size: 16px;
+    margin-bottom: 12px;
+  }
+
+  .selectors-row {
+    grid-template-columns: 1fr;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+
+  .selector-group select {
+    font-size: 14px;
+    padding: 10px;
+  }
+
+  .courses-list {
+    gap: 6px;
+  }
+
+  .course-tag {
+    padding: 6px 12px;
+    font-size: 12px;
+    max-width: 200px;
+  }
+
+  .content-container {
+    padding: 16px;
+    gap: 16px;
+  }
+
+  .filter-container {
+    padding: 16px;
+  }
+
+  .table-container {
+    padding: 16px;
+  }
+}
+
+/* Celulares */
+@media (max-width: 480px) {
+  .selection-section {
+    padding: 12px;
+  }
+
+  .cascade-selectors h2 {
+    font-size: 14px;
+    margin-bottom: 10px;
+  }
+
+  .selectors-row {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  .selector-group label {
+    font-size: 12px;
+  }
+
+  .selector-group select {
+    font-size: 12px;
+    padding: 8px;
+  }
+
+  .courses-selection label {
+    font-size: 12px;
+    margin-bottom: 8px;
+  }
+
+  .courses-list {
+    gap: 4px;
+  }
+
+  .course-tag {
+    padding: 5px 10px;
+    font-size: 11px;
+    max-width: 150px;
+  }
+
+  .content-container {
+    grid-template-columns: 1fr;
+    padding: 8px;
+    gap: 12px;
+  }
+
+  .filter-container {
+    padding: 12px;
+  }
+
+  .table-container {
+    padding: 12px;
+  }
+}
