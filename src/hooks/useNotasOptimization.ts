@@ -1,49 +1,98 @@
-import { useMemo, useCallback, useRef, useEffect } from 'react';
-
-interface NotasOptimizationOptions {
-  debounceMs?: number;
-  virtualizeThreshold?: number;
-}
+import { useMemo, useCallback, useState, useEffect } from 'react';
 
 export function useNotasOptimization(
-  notas: any[],
-  selectedCourses: string[],
-  cursos: any[],
-  searchTerm: string,
-  sortBy: 'nome' | 'media',
-  minGrade: number,
-  options: NotasOptimizationOptions = {}
+  notas: any[] = [],
+  selectedCourses: string[] = [],
+  cursos: any[] = [],
+  searchTerm: string = '',
+  sortBy: 'nome_asc' | 'media_desc' = 'nome_asc',
+  minGrade: number = 0
 ) {
-  const { debounceMs = 300, virtualizeThreshold = 100 } = options;
-  
-  // Mapa de cursos (cacheable)
+  const [debouncedSearch, setDebouncedSearch] = useState(searchTerm);
+
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedSearch(searchTerm), 300);
+    return () => clearTimeout(t);
+  }, [searchTerm]);
+
+  const normalize = (str: string) =>
+    (str || '')
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '');
+
   const cursosMap = useMemo(() => {
     const map: Record<string, string> = {};
-    (cursos || []).forEach((c: any) => {
-      if (c?.id) map[c.id] = c.fullname;
+    cursos.forEach((c: any) => {
+      if (c?.id) {
+        map[String(c.id)] = c.fullname || c.shortname || '';
+      }
     });
     return map;
   }, [cursos]);
 
-  // Normalização de notas (caheable)
-  const notasNormalizadas = useMemo(() => {
-    if (!Array.isArray(notas) || notas.length === 0) return [];
+  const processedNotas = useMemo(() => {
+    let result = notas
+      .filter((r: any) => {
+        if (!r?.nome) return false;
 
-    return notas.map((residente: any) => {
-      const notasMap: Record<string, any> = {};
-      
-      (cursos || []).forEach((c: any) => {
-        const dado = residente?.[c?.fullname];
-        if (dado) {
-          notasMap[c.id] = dado;
+        if (
+          debouncedSearch &&
+          !normalize(r.nome).includes(normalize(debouncedSearch))
+        ) {
+          return false;
+        }
+
+        return true;
+      })
+      .map((r: any) => {
+        let soma = 0;
+        let count = 0;
+
+        selectedCourses.forEach((courseId) => {
+        const courseName = cursosMap[courseId];
+        const media = r?.[courseName]?.media;
+
+        const valor = parseFloat(media);
+
+        if (!isNaN(valor)) {
+          soma += valor;
+          count++;
         }
       });
 
-      return { ...residente, notasMap };
-    });
-  }, [notas, cursos]);
+        return {
+          ...r,
+          mediaGeralSelecionada: count > 0 ? soma / count : null,
+        };
+      });
 
-  // Função de cor de nota
+    if (minGrade > 0) {
+      result = result.filter(
+        (r) =>
+          r.mediaGeralSelecionada !== null &&
+          r.mediaGeralSelecionada >= minGrade
+      );
+    }
+
+    result = [...result].sort((a, b) => {
+      const nomeA = normalize(a.nome);
+      const nomeB = normalize(b.nome);
+
+      const mediaA = a.mediaGeralSelecionada ?? -999;
+      const mediaB = b.mediaGeralSelecionada ?? -999;
+
+      if (sortBy === 'media_desc') {
+        const diff = mediaB - mediaA;
+        return diff !== 0 ? diff : nomeA.localeCompare(nomeB);
+      }
+
+      return nomeA.localeCompare(nomeB);
+    });
+
+    return result;
+  }, [notas, selectedCourses, debouncedSearch, sortBy, minGrade, cursosMap]);
+
   const getGradeColor = useCallback((media: number) => {
     if (media >= 8) return 'excellent';
     if (media >= 7) return 'good';
@@ -52,81 +101,10 @@ export function useNotasOptimization(
     return 'poor';
   }, []);
 
-  // Debounce para search
-  const searchTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-  const debouncedSearchTerm = useRef(searchTerm);
-
-  useEffect(() => {
-    if (searchTimeoutRef.current) {
-      clearTimeout(searchTimeoutRef.current);
-    }
-    
-    searchTimeoutRef.current = setTimeout(() => {
-      debouncedSearchTerm.current = searchTerm;
-    }, debounceMs);
-
-    return () => {
-      if (searchTimeoutRef.current) {
-        clearTimeout(searchTimeoutRef.current);
-      }
-    };
-  }, [searchTerm, debounceMs]);
-
-  // Processamento otimizado
-  const processedNotas = useMemo(() => {
-    const search = (debouncedSearchTerm.current || '').toLowerCase();
-
-    let result = notasNormalizadas
-      .filter((r: any) => {
-        if (!r?.nome) return false;
-        if (search && !r.nome.toLowerCase().includes(search)) return false;
-        return true;
-      })
-      .map((r: any) => {
-        let soma = 0;
-        let count = 0;
-
-        // Usar selectedCourses diretamente sem iterar array vazio
-        if (selectedCourses && selectedCourses.length > 0) {
-          for (let i = 0; i < selectedCourses.length; i++) {
-            const courseId = selectedCourses[i];
-            const media = Number(r?.notasMap?.[courseId]?.media || 0);
-            if (media > 0) {
-              soma += media;
-              count++;
-            }
-          }
-        }
-
-        return {
-          ...r,
-          mediaGeralSelecionada: count > 0 ? soma / count : 0,
-        };
-      });
-
-    // Filtro de nota mínima
-    if (minGrade > 0) {
-      result = result.filter((r) => r.mediaGeralSelecionada >= minGrade);
-    }
-
-    // Ordenação otimizada
-    if (sortBy === 'nome') {
-      result.sort((a, b) => a.nome.localeCompare(b.nome));
-    } else {
-      result.sort((a, b) => b.mediaGeralSelecionada - a.mediaGeralSelecionada);
-    }
-
-    return result;
-  }, [notasNormalizadas, selectedCourses, sortBy, minGrade]);
-
-  // Determinar se deve usar virtualização
-  const shouldVirtualize = processedNotas.length > virtualizeThreshold;
-
   return {
     processedNotas,
     cursosMap,
     getGradeColor,
-    shouldVirtualize,
     totalRecords: notas.length,
     filteredRecords: processedNotas.length,
   };

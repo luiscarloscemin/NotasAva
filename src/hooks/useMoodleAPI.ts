@@ -1,161 +1,270 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import axios from 'axios';
 
 const MOODLE_URL = 'https://labinovaaps.avafiocruz.com.br';
 
-interface UseMoodleAPIReturn {
-  programas: any[];
-  anos: any[];
-  cursos: any[];
-  notas: any[];
-  selectedCourses: string[];
-  loading: boolean;
-  buscarProgramas: (parentId: number) => Promise<void>;
-  buscarAnos: (parentId: number) => Promise<void>;
-  buscarCursos: (categoryId: number) => Promise<void>;
-  toggleCurso: (id: string) => void;
-}
+type CacheType = {
+  programas: Record<number, any[]>;
+  anos: Record<number, any[]>;
+  cursos: Record<number, any[]>;
+};
 
-export const useMoodleAPI = (token: string | null): UseMoodleAPIReturn => {
+export const useMoodleAPI = (token: string | null) => {
   const [programas, setProgramas] = useState<any[]>([]);
   const [anos, setAnos] = useState<any[]>([]);
   const [cursos, setCursos] = useState<any[]>([]);
   const [notas, setNotas] = useState<any[]>([]);
   const [selectedCourses, setSelectedCourses] = useState<string[]>([]);
-  const [loading, setLoading] = useState(false);
 
-  // Busca Programas
-  const buscarProgramas = useCallback(
-    async (parentId: number) => {
-      if (!token) return;
-      setLoading(true);
+  const [loadingProgramas, setLoadingProgramas] = useState(false);
+  const [loadingAnos, setLoadingAnos] = useState(false);
+  const [loadingCursos, setLoadingCursos] = useState(false);
+  const [loadingNotas, setLoadingNotas] = useState(false);
+
+  const cache = useRef<CacheType>({
+    programas: {},
+    anos: {},
+    cursos: {}
+  });
+
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // PROGRAMAS
+  const buscarProgramas = useCallback(async (parentId: number) => {
+    if (!token) return;
+
+    if (cache.current.programas[parentId]) {
+      setProgramas(cache.current.programas[parentId]);
+      return;
+    }
+
+    setLoadingProgramas(true);
+
+    try {
+      const res = await axios.get(`${MOODLE_URL}/webservice/rest/server.php`, {
+        params: {
+          wstoken: token,
+          wsfunction: 'core_course_get_categories',
+          'criteria[0][key]': 'parent',
+          'criteria[0][value]': parentId,
+          moodlewsrestformat: 'json',
+        },
+      });
+
+      const data = Array.isArray(res.data)
+        ? res.data.filter((s: any) => [24, 25, 49].includes(s.id))
+        : [];
+
+      cache.current.programas[parentId] = data;
+
+      setProgramas(data);
+      setAnos([]);
+      setCursos([]);
+      setNotas([]);
+      setSelectedCourses([]);
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setLoadingProgramas(false);
+    }
+  }, [token]);
+
+  // ANOS
+  const buscarAnos = useCallback(async (parentId: number) => {
+    if (!token) return;
+
+    if (cache.current.anos[parentId]) {
+      setAnos(cache.current.anos[parentId]);
+      return;
+    }
+
+    setLoadingAnos(true);
+
+    try {
+      const res = await axios.get(`${MOODLE_URL}/webservice/rest/server.php`, {
+        params: {
+          wstoken: token,
+          wsfunction: 'core_course_get_categories',
+          'criteria[0][key]': 'parent',
+          'criteria[0][value]': parentId,
+          moodlewsrestformat: 'json',
+        },
+      });
+
+      const data = Array.isArray(res.data) ? res.data : [];
+
+      cache.current.anos[parentId] = data;
+
+      setAnos(data);
+      setCursos([]);
+      setNotas([]);
+      setSelectedCourses([]);
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setLoadingAnos(false);
+    }
+  }, [token]);
+
+  // CURSOS
+  const buscarCursos = useCallback((categoryId: number) => {
+    if (!token) return;
+
+    if (cache.current.cursos[categoryId]) {
+      setCursos(cache.current.cursos[categoryId]);
+      return;
+    }
+
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+
+    debounceRef.current = setTimeout(async () => {
+      setLoadingCursos(true);
+
       try {
         const res = await axios.get(`${MOODLE_URL}/webservice/rest/server.php`, {
           params: {
             wstoken: token,
-            wsfunction: 'core_course_get_categories',
-            'criteria[0][key]': 'parent',
-            'criteria[0][value]': parentId,
+            wsfunction: 'core_course_get_courses_by_field',
+            field: 'category',
+            value: categoryId,
             moodlewsrestformat: 'json',
           },
         });
-        setProgramas(Array.isArray(res.data) ? res.data.filter((s: any) => [24, 25, 49].includes(s.id)) : []);
-        setAnos([]);
-        setCursos([]);
+
+        const data = res.data?.courses || [];
+
+        cache.current.cursos[categoryId] = data;
+
+        setCursos(data);
         setNotas([]);
         setSelectedCourses([]);
-      } catch (error) {
-        console.error('Erro ao buscar programas:', error);
+      } catch (e) {
+        console.error(e);
       } finally {
-        setLoading(false);
+        setLoadingCursos(false);
       }
-    },
-    [token]
-  );
+    }, 300);
+  }, [token]);
 
-  // Busca Anos
-  const buscarAnos = useCallback(
-    async (parentId: number) => {
-      if (!token) return;
-      setLoading(true);
-      try {
-        const res = await axios.get(`${MOODLE_URL}/webservice/rest/server.php`, {
-          params: {
-            wstoken: token,
-            wsfunction: 'core_course_get_categories',
-            'criteria[0][key]': 'parent',
-            'criteria[0][value]': parentId,
-            moodlewsrestformat: 'json',
-          },
-        });
-        setAnos(Array.isArray(res.data) ? res.data : []);
-        setCursos([]);
-        setNotas([]);
-        setSelectedCourses([]);
-      } catch (error) {
-        console.error('Erro ao buscar anos:', error);
-      } finally {
-        setLoading(false);
-      }
-    },
-    [token]
-  );
-
-  // Busca Cursos
-  const buscarCursos = useCallback(
-    async (categoryId: number) => {
-      if (!token) return;
-      setLoading(true);
-      try {
-        const res = await axios.get(`${MOODLE_URL}/webservice/rest/server.php`, {
-          params: {
-            wstoken: token,
-            wsfunction: 'core_course_get_courses',
-            moodlewsrestformat: 'json',
-          },
-        });
-        setCursos(Array.isArray(res.data) ? res.data.filter((c: any) => c.categoryid === categoryId) : []);
-        setNotas([]);
-        setSelectedCourses([]);
-      } catch (error) {
-        console.error('Erro ao buscar cursos:', error);
-      } finally {
-        setLoading(false);
-      }
-    },
-    [token]
-  );
-
-  // Busca Notas (efeito quando cursos selecionados mudam)
+  // 🔥 NOTAS CORRIGIDO DEFINITIVO
   useEffect(() => {
-    if (selectedCourses.length > 0 && token) {
-      setLoading(true);
-      const fetchAllNotas = async () => {
-        let mapaResidentes: any = {};
-        try {
-          for (const id of selectedCourses) {
-            const res = await axios.get(`${MOODLE_URL}/webservice/rest/server.php`, {
+    if (!token || selectedCourses.length === 0) {
+      setNotas([]);
+      return;
+    }
+
+    const fetchNotas = async () => {
+      setLoadingNotas(true);
+
+      try {
+        const responses = await Promise.all(
+          selectedCourses.map((courseId) =>
+            axios.get(`${MOODLE_URL}/webservice/rest/server.php`, {
               params: {
                 wstoken: token,
                 wsfunction: 'gradereport_user_get_grade_items',
-                courseid: id,
+                courseid: courseId,
                 moodlewsrestformat: 'json',
               },
-            });
+            })
+          )
+        );
 
-            const cursoNome = cursos.find((c) => c.id.toString() === id)?.fullname || 'Desconhecido';
+        const mapa: Record<string, any> = {};
 
-            (res.data.usergrades || []).forEach((user: any) => {
-              const itens = user.gradeitems.filter((i: any) => i.itemtype === 'manual' || i.itemtype === 'course');
-              const validas = itens.filter((i: any) => i.graderaw !== null);
-              const soma = validas.reduce((acc: number, i: any) => acc + parseFloat(i.graderaw || 0), 0);
+        responses.forEach((res, index) => {
+          const courseId = selectedCourses[index];
 
-              if (!mapaResidentes[user.userfullname])
-                mapaResidentes[user.userfullname] = { nome: user.userfullname };
+          const cursoNome =
+            cursos.find((c) => String(c.id) === String(courseId))?.fullname ||
+            `Curso ${courseId}`;
 
-              mapaResidentes[user.userfullname][cursoNome] = {
-                media: validas.length > 0 ? (soma / validas.length).toFixed(2) : '0.00',
-                postou: itens.some((i: any) => i.graderaw !== null) ? 'Sim' : 'Não',
-                avaliado: itens.every((i: any) => i.graderaw !== null) ? 'Sim' : 'Não',
+          const users = res.data?.usergrades || [];
+
+          users.forEach((user: any) => {
+            const nome = user.userfullname || 'Sem nome';
+
+            if (!mapa[nome]) {
+              mapa[nome] = { nome };
+            }
+
+            const itens = user.gradeitems || [];
+
+            const itemComNota = itens.find(
+              (i: any) =>
+                i.graderaw !== null ||
+                i.gradeformatted !== null ||
+                i.grade !== null
+            );
+
+            let media = 0;
+
+            if (itemComNota) {
+              let valor: number | null = null;
+
+              if (itemComNota.graderaw !== null && itemComNota.graderaw !== undefined) {
+                valor = Number(itemComNota.graderaw);
+              } else if (itemComNota.grade) {
+                const parsed = parseFloat(
+                  String(itemComNota.grade).replace(',', '.')
+                );
+                if (!isNaN(parsed)) valor = parsed;
+              } else if (itemComNota.gradeformatted) {
+                const parsed = parseFloat(
+                  String(itemComNota.gradeformatted)
+                    .replace(',', '.')
+                    .replace(/[^0-9.]/g, '')
+                );
+                if (!isNaN(parsed)) valor = parsed;
+              }
+
+              media = Number.isFinite(valor as number) ? (valor as number) : 0;
+            }
+
+            mapa[nome][cursoNome] = {
+              media: Number.isFinite(Number(media))
+                ? Number(media).toFixed(2)
+                : '–',
+              postou: media > 0 ? 'Sim' : 'Não',
+              avaliado: media > 0 ? 'Sim' : 'Não',
+            };
+          });
+        });
+
+        // 🔥 garante todas as colunas
+        Object.values(mapa).forEach((aluno: any) => {
+          selectedCourses.forEach((courseId) => {
+            const cursoNome =
+              cursos.find((c) => String(c.id) === String(courseId))?.fullname ||
+              `Curso ${courseId}`;
+
+            if (!aluno[cursoNome]) {
+              aluno[cursoNome] = {
+                media: '–',
+                postou: 'Não',
+                avaliado: 'Não',
               };
-            });
-          }
-          setNotas(Object.values(mapaResidentes));
-        } catch (error) {
-          console.error('Erro ao buscar notas:', error);
-        } finally {
-          setLoading(false);
-        }
-      };
-      fetchAllNotas();
-    } else {
-      setNotas([]);
-    }
+            }
+          });
+        });
+
+        setNotas(Object.values(mapa));
+      } catch (error) {
+        console.error('Erro ao buscar notas:', error);
+        setNotas([]);
+      } finally {
+        setLoadingNotas(false);
+      }
+    };
+
+    fetchNotas();
   }, [selectedCourses, cursos, token]);
 
   const toggleCurso = (id: string) => {
     setSelectedCourses((prev) =>
-      prev.includes(id) ? prev.filter((c) => c !== id) : [...prev, id]
+      prev.includes(id)
+        ? prev.filter((c) => c !== id)
+        : [...prev, id]
     );
   };
 
@@ -165,7 +274,10 @@ export const useMoodleAPI = (token: string | null): UseMoodleAPIReturn => {
     cursos,
     notas,
     selectedCourses,
-    loading,
+    loadingProgramas,
+    loadingAnos,
+    loadingCursos,
+    loadingNotas,
     buscarProgramas,
     buscarAnos,
     buscarCursos,

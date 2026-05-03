@@ -1,17 +1,7 @@
-import React, { useMemo, useRef } from 'react';
+import { useRef, useMemo } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { useNotasOptimization } from './useNotasOptimization';
-import './styles/NotasTableResponsive.css';
-
-interface NotasTableResponsiveProps {
-  notas: any[];
-  selectedCourses: string[];
-  cursos: any[];
-  searchTerm?: string;
-  sortBy?: 'nome' | 'media';
-  minGrade?: number;
-  onCourseClick?: (courseId: string) => void;
-}
+import { useNotasOptimization } from '../hooks/useNotasOptimization';
+import '../styles/NotasTableResponsive.css';
 
 export default function NotasTableResponsive({
   notas = [],
@@ -21,11 +11,10 @@ export default function NotasTableResponsive({
   sortBy = 'nome',
   minGrade = 0,
   onCourseClick,
-}: NotasTableResponsiveProps) {
-  
-  const parentRef = useRef<HTMLDivElement>(null);
+}) {
 
-  // Usar hook de otimização
+  const parentRef = useRef(null);
+
   const {
     processedNotas,
     cursosMap,
@@ -39,242 +28,186 @@ export default function NotasTableResponsive({
     cursos,
     searchTerm,
     sortBy,
-    minGrade,
-    { virtualizeThreshold: 100, debounceMs: 300 }
+    minGrade
   );
 
-  // Limite de colunas visíveis
-  const MAX_VISIBLE_COLS = 6;
-  const visibleCourses = selectedCourses.slice(0, MAX_VISIBLE_COLS);
-  const hiddenCount = selectedCourses.length - MAX_VISIBLE_COLS;
+  // ORDEM DOS CURSOS
+  const orderedCourses = useMemo(() => {
+    return [...selectedCourses].sort((a, b) => {
+      const nomeA = cursosMap?.[String(a)] || '';
+      const nomeB = cursosMap?.[String(b)] || '';
+      return nomeA.localeCompare(nomeB);
+    });
+  }, [selectedCourses, cursosMap]);
 
-  // Virtualização para listas grandes
+  const visibleCourses = orderedCourses;
+
+  // TAMANHO DAS COLUNAS
+  const colWidth = useMemo(() => {
+    const screenWidth = window.innerWidth;
+    const totalCols = selectedCourses.length + 2;
+    const calculated = Math.floor(screenWidth / totalCols);
+    return Math.max(120, Math.min(220, calculated));
+  }, [selectedCourses.length]);
+
+  // 🔥 GRID ÚNICO (CHAVE DO ALINHAMENTO)
+  const gridTemplate = useMemo(() => {
+    return `250px 120px repeat(${visibleCourses.length}, ${colWidth}px)`;
+  }, [visibleCourses.length, colWidth]);
+
+  // VIRTUALIZAÇÃO
   const rowVirtualizer = useVirtualizer({
     count: processedNotas.length,
     getScrollElement: () => parentRef.current,
     estimateSize: () => 48,
-    overscan: 10, // Renderizar linhas extras para melhor UX
-    enabled: shouldVirtualize, // Apenas virtualize se necessário
+    overscan: 10,
+    enabled: shouldVirtualize,
   });
 
-  // Empty states
-  if (!Array.isArray(notas) || notas.length === 0) {
-    return (
-      <div className="table-empty-state">
-        <div className="empty-icon">📚</div>
-        <p>Nenhuma nota disponível</p>
-        <small>Selecione cursos para visualizar notas</small>
-      </div>
-    );
-  }
+  if (!notas.length) return <div>Nenhuma nota disponível</div>;
+  if (!selectedCourses.length) return <div>Selecione cursos</div>;
+  if (!processedNotas.length) return <div>Nenhum resultado</div>;
 
-  if (selectedCourses.length === 0) {
-    return (
-      <div className="table-empty-state">
-        <div className="empty-icon">📋</div>
-        <p>Nenhum curso selecionado</p>
-        <small>Use o seletor acima para escolher cursos</small>
-      </div>
-    );
-  }
-
-  if (processedNotas.length === 0) {
-    return (
-      <div className="table-empty-state">
-        <div className="empty-icon">🔍</div>
-        <p>Nenhum resultado encontrado</p>
-        <small>Ajuste seus filtros ou busca</small>
-      </div>
-    );
-  }
-
-  // Render da tabela
   return (
     <div className="notas-table-responsive">
-      {/* STATS */}
+
       <div className="table-stats">
-        <div className="stat">
-          <span className="stat-label">Total:</span>
-          <span className="stat-value">{totalRecords}</span>
-        </div>
-        <div className="stat">
-          <span className="stat-label">Exibindo:</span>
-          <span className="stat-value">{filteredRecords}</span>
-        </div>
-        {hiddenCount > 0 && (
-          <div className="stat">
-            <span className="stat-label">Cursos:</span>
-            <span className="stat-value">{selectedCourses.length} (+{hiddenCount})</span>
-          </div>
-        )}
+        <span>Total: <b>{totalRecords}</b></span>
+        <span>Exibindo: <b>{filteredRecords}</b></span>
+        <span>Cursos: {visibleCourses.length}</span>
       </div>
 
-      {/* TABLE */}
       <div className="table-container">
-        {/* DESKTOP: TABLE VIEW */}
-        <div className="table-view-desktop">
-          {/* HEADER */}
-          <div className="table-header virtual-row">
-            <div className="cell cell-nome">
-              <strong>Nome</strong>
-            </div>
-            <div className="cell cell-media">
-              <strong>Média</strong>
-            </div>
 
-            {visibleCourses.map((courseId) => (
-              <div 
-                key={courseId} 
-                className="cell cell-grade"
+        {/* 🔥 HEADER */}
+        <div
+          className="table-header"
+          style={{
+            display: 'grid',
+            gridTemplateColumns: gridTemplate,
+            width: 'max-content'
+          }}
+        >
+          <div className="cell cell-nome"><strong>Nome</strong></div>
+          <div className="cell cell-media"><strong>Média</strong></div>
+
+          {visibleCourses.map((courseId) => {
+            const nomeCurso = cursosMap?.[String(courseId)] || '';
+
+            return (
+              <div
+                key={courseId}
+                className="cell header-cell"
+                data-title={nomeCurso}
                 onClick={() => onCourseClick?.(courseId)}
-                role="button"
-                tabIndex={0}
               >
-                <strong title={cursosMap[courseId]}>
-                  {cursosMap[courseId]}
-                </strong>
+                <span className="course-title">{nomeCurso}</span>
               </div>
-            ))}
+            );
+          })}
+        </div>
 
-            {hiddenCount > 0 && (
-              <div className="cell cell-more">
-                <strong>+{hiddenCount}</strong>
-              </div>
-            )}
-          </div>
+        {/* 🔥 ROWS */}
+        <div ref={parentRef} className="table-rows">
 
-          {/* ROWS */}
-          <div
-            ref={parentRef}
-            className="table-rows"
-          >
-            {shouldVirtualize ? (
-              // VIRTUALIZADO
-              <div style={{ height: `${rowVirtualizer.getTotalSize()}px`, position: 'relative' }}>
-                {rowVirtualizer.getVirtualItems().map((virtualRow) => {
-                  const residente = processedNotas[virtualRow.index];
-                  if (!residente) return null;
+          {shouldVirtualize ? (
+            <div style={{ height: rowVirtualizer.getTotalSize(), position: 'relative' }}>
+              {rowVirtualizer.getVirtualItems().map((virtualRow) => {
+                const residente = processedNotas[virtualRow.index];
+                if (!residente) return null;
 
-                  return (
-                    <div
-                      key={virtualRow.key}
-                      style={{
-                        position: 'absolute',
-                        top: 0,
-                        left: 0,
-                        width: '100%',
-                        transform: `translateY(${virtualRow.start}px)`,
-                      }}
-                      className="virtual-row"
-                    >
-                      <div className="cell cell-nome">{residente.nome}</div>
-
-                      <div className={`cell cell-media ${getGradeColor(residente.mediaGeralSelecionada)}`}>
-                        {residente.mediaGeralSelecionada.toFixed(2)}
-                      </div>
-
-                      {visibleCourses.map((courseId) => {
-                        const dado = residente?.notasMap?.[courseId];
-                        return (
-                          <div key={courseId} className="cell cell-grade">
-                            {dado ? (
-                              <span className={`grade-badge ${getGradeColor(Number(dado.media))}`}>
-                                {dado.media}
-                              </span>
-                            ) : (
-                              <span className="grade-empty">-</span>
-                            )}
-                          </div>
-                        );
-                      })}
-
-                      {hiddenCount > 0 && (
-                        <div className="cell cell-more">...</div>
-                      )}
+                return (
+                  <div
+                    key={virtualRow.key}
+                    className={`virtual-row ${virtualRow.index % 2 === 0 ? 'row-even' : 'row-odd'}`}
+                    style={{
+                      position: 'absolute',
+                      transform: `translateY(${virtualRow.start}px)`,
+                      display: 'grid',
+                      gridTemplateColumns: gridTemplate,
+                      width: 'max-content'
+                    }}
+                  >
+                    <div className="cell cell-nome">
+                      {residente.nome || '-'}
                     </div>
-                  );
-                })}
-              </div>
-            ) : (
-              // NÃO VIRTUALIZADO (poucos registros)
-              <>
-                {processedNotas.map((residente, idx) => (
-                  <div key={`${residente.id}-${idx}`} className="virtual-row">
-                    <div className="cell cell-nome">{residente.nome}</div>
 
                     <div className={`cell cell-media ${getGradeColor(residente.mediaGeralSelecionada)}`}>
-                      {residente.mediaGeralSelecionada.toFixed(2)}
+                      {Number.isFinite(Number(residente.mediaGeralSelecionada))
+                        ? Number(residente.mediaGeralSelecionada).toFixed(2)
+                        : '–'}
                     </div>
 
                     {visibleCourses.map((courseId) => {
-                      const dado = residente?.notasMap?.[courseId];
+                      const courseName = cursosMap[String(courseId)];
+                      const dado = residente?.[courseName] || { media: null };
+                      const valor = Number(dado.media);
+
                       return (
                         <div key={courseId} className="cell cell-grade">
-                          {dado ? (
-                            <span className={`grade-badge ${getGradeColor(Number(dado.media))}`}>
-                              {dado.media}
+                          {Number.isFinite(valor) ? (
+                            <span className={`grade-badge ${getGradeColor(valor)}`}>
+                              {valor.toFixed(1)}
                             </span>
                           ) : (
-                            <span className="grade-empty">-</span>
+                            <span className="grade-empty">–</span>
                           )}
                         </div>
                       );
                     })}
-
-                    {hiddenCount > 0 && (
-                      <div className="cell cell-more">...</div>
-                    )}
                   </div>
-                ))}
-              </>
-            )}
-          </div>
-        </div>
-
-        {/* MOBILE: CARD VIEW */}
-        <div className="table-view-mobile">
-          {processedNotas.slice(0, 50).map((residente, idx) => (
-            <div key={`${residente.id}-${idx}`} className="card-resident">
-              <div className="card-header">
-                <h4 className="card-name">{residente.nome}</h4>
-                <div className={`card-media ${getGradeColor(residente.mediaGeralSelecionada)}`}>
-                  {residente.mediaGeralSelecionada.toFixed(2)}
+                );
+              })}
+            </div>
+          ) : (
+            processedNotas.map((residente, idx) => (
+              <div
+                key={idx}
+                className={`virtual-row ${idx % 2 === 0 ? 'row-even' : 'row-odd'}`}
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: gridTemplate,
+                  width: 'max-content'
+                }}
+              >
+                <div className="cell cell-nome">
+                  {residente.nome || '-'}
                 </div>
-              </div>
 
-              <div className="card-courses">
+                <div className={`cell cell-media ${getGradeColor(residente.mediaGeralSelecionada)}`}>
+                  {Number.isFinite(Number(residente.mediaGeralSelecionada))
+                    ? Number(residente.mediaGeralSelecionada).toFixed(2)
+                    : '–'}
+                </div>
+
                 {visibleCourses.map((courseId) => {
-                  const dado = residente?.notasMap?.[courseId];
+                  const courseName = cursosMap[String(courseId)];
+                  const dado = residente?.[courseName] || { media: null };
+                  const valor = Number(dado.media);
+
                   return (
-                    <div key={courseId} className="card-course-item">
-                      <span className="course-name">{cursosMap[courseId]}</span>
-                      {dado ? (
-                        <span className={`grade-badge ${getGradeColor(Number(dado.media))}`}>
-                          {dado.media}
+                    <div key={courseId} className="cell cell-grade">
+                      {Number.isFinite(valor) ? (
+                        <span className={`grade-badge ${getGradeColor(valor)}`}>
+                          {valor.toFixed(1)}
                         </span>
                       ) : (
-                        <span className="grade-empty">-</span>
+                        <span className="grade-empty">–</span>
                       )}
                     </div>
                   );
                 })}
               </div>
-            </div>
-          ))}
-
-          {processedNotas.length > 50 && (
-            <div className="card-load-more">
-              Mostrando 50 de {processedNotas.length}
-            </div>
+            ))
           )}
+
         </div>
       </div>
 
-      {/* FOOTER */}
       <div className="table-footer">
         <small>
-          {shouldVirtualize ? '📊 Modo virtualizado' : ''}
-          {filteredRecords > 0 && ` • Mostrando ${filteredRecords} de ${totalRecords}`}
+          {shouldVirtualize ? '📊 Virtualizado • ' : ''}
+          {filteredRecords} de {totalRecords}
         </small>
       </div>
     </div>

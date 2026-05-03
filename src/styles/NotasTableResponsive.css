@@ -1,0 +1,220 @@
+/* ================= CONTAINER ================= */
+.table-container {
+  width: 100%;
+  overflow-x: auto; /* 🔥 scroll horizontal */
+  overflow-y: auto;
+  position: relative;
+}
+
+/* ================= HEADER ================= */
+.table-header {
+  display: flex;
+  background: #0b4f6c;
+  color: #ffffff;
+  font-weight: 600;
+
+  position: sticky;
+  top: 0;
+  z-index: 10;
+
+  align-items: stretch;
+
+  width: max-content; /* 🔥 sincroniza com linhas */
+}
+
+/* ================= LINHAS ================= */
+.virtual-row {
+  display: flex;
+  width: max-content; /* 🔥 essencial para alinhar */
+}
+
+/* ================= CÉLULAS ================= */
+.cell {
+  min-width: 140px;
+  max-width: 140px;   /* 🔥 FIXA LARGURA */
+  width: 140px;       /* 🔥 FIXA LARGURA */
+
+  padding: 10px;
+  box-sizing: border-box;
+
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+/* 🔥 HEADER CELLS IGUAIS ÀS LINHAS */
+.table-header .cell {
+  min-width: 140px;
+  max-width: 140px;
+  width: 140px;
+
+  text-align: center;
+  padding: 8px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  min-height: 70px;
+}
+
+/* ================= COLUNA NOME ================= */
+.cell-nome {
+  min-width: 250px;
+  max-width: 250px;
+  width: 250px;
+
+  position: sticky;
+  left: 0;
+  z-index: 5;
+
+  background: inherit;
+
+  font-weight: bold;
+
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  display: flex;
+  align-items: center;
+}
+
+/* header nome fixo */
+.table-header .cell-nome {
+  background: #0b4f6c;
+  z-index: 15;
+}
+
+/* ================= MÉDIA ================= */
+.cell-media {
+  min-width: 120px;
+  max-width: 120px;
+  width: 120px;
+
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+/* ================= NOTAS ================= */
+.cell-grade {
+  min-width: 140px;
+  max-width: 140px;
+  width: 140px;
+
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+/* ================= TEXTO CURSO ================= */
+.course-title {
+  display: block;
+
+  white-space: normal !important;
+  word-break: break-word;
+  overflow-wrap: break-word;
+
+  text-align: center;
+  font-size: 13px;
+  line-height: 1.2;
+
+  width: 100%;
+}
+
+/* ================= TOOLTIP ================= */
+.header-cell {
+  cursor: pointer;
+}
+
+.header-cell:hover::after {
+  content: attr(data-title);
+  position: fixed;
+
+  top: 90px;
+  left: 50%;
+  transform: translateX(-50%);
+
+  background: #111;
+  color: #fff;
+  padding: 8px 12px;
+  border-radius: 6px;
+
+  white-space: nowrap;
+  font-size: 13px;
+
+  z-index: 999999;
+  pointer-events: none;
+}
+
+/* ================= HOVER ================= */
+.virtual-row:hover {
+  background-color: #e6f0f7;
+}
+
+/* ================= ZEBRADO ================= */
+.row-even {
+  background-color: #ffffff;
+}
+
+.row-odd {
+  background-color: #f8fafc;
+}
+
+/* 🔥 BLOQUEIA BUG DO HEADER */
+.table-header:hover,
+.table-header *:hover {
+  background-color: #0b4f6c !important;
+  color: #ffffff !important;
+}
+
+/* ================= AJUSTES FINAIS ================= */
+
+/* garante alinhamento perfeito */
+.table-header .cell,
+.virtual-row .cell {
+  flex: 0 0 auto;
+}
+
+/* centralização geral */
+th, td {
+  text-align: center;
+}
+
+/* nome alinhado à esquerda */
+th:first-child,
+td:first-child {
+  text-align: left;
+}
+.cell {
+  padding: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cell-nome {
+  justify-content: flex-start;
+  font-weight: bold;
+}
+
+.cell-media {
+  justify-content: center;
+}
+
+.table-header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: #0b4f6c;
+  color: white;
+}
+
+.virtual-row {
+  width: max-content;
+}
+
+.table-container {
+  overflow: auto;
+}
