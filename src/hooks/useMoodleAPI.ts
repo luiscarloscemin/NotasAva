@@ -188,38 +188,62 @@ export const useMoodleAPI = (token: string | null) => {
               mapa[nome] = { nome };
             }
 
-            const itens = user.gradeitems || [];
+          const itens = user.gradeitems || [];
 
-            const itemComNota = itens.find(
+          // 🎯 tenta pegar TOTAL DO CURSO (mais confiável)
+          const itemCurso = itens.find((i: any) =>
+            i.itemtype === 'course' ||
+            String(i.itemname || '').toLowerCase().includes('total')
+          );
+
+          let media: number | null = null;
+
+          // ✅ usa nota final se existir
+          if (itemCurso && (itemCurso.graderaw !== null || itemCurso.gradeformatted)) {
+            let valor = itemCurso.graderaw;
+
+            if (valor === null || valor === undefined) {
+              valor = parseFloat(
+                String(itemCurso.gradeformatted || '0')
+                  .replace(',', '.')
+                  .replace(/[^0-9.]/g, '')
+              );
+            }
+
+            media = Number.isFinite(Number(valor)) ? Number(valor) : null;
+          }
+
+          // 🔁 fallback: média das atividades
+          if (media === null) {
+            const atividades = itens.filter(
               (i: any) =>
-                i.graderaw !== null ||
-                i.gradeformatted !== null ||
-                i.grade !== null
+                i.itemtype === 'mod' &&
+                (i.graderaw !== null || i.gradeformatted !== null)
             );
 
-            let media = 0;
+            if (atividades.length > 0) {
+              const soma = atividades.reduce((acc: number, i: any) => {
+                let valor = i.graderaw;
 
-            if (itemComNota) {
-              let valor: number | null = null;
+                if (valor === null || valor === undefined) {
+                  valor = parseFloat(
+                    String(i.gradeformatted || '0')
+                      .replace(',', '.')
+                      .replace(/[^0-9.]/g, '')
+                  );
+                }
 
-              if (itemComNota.graderaw !== null && itemComNota.graderaw !== undefined) {
-                valor = Number(itemComNota.graderaw);
-              } else if (itemComNota.grade) {
-                const parsed = parseFloat(
-                  String(itemComNota.grade).replace(',', '.')
-                );
-                if (!isNaN(parsed)) valor = parsed;
-              } else if (itemComNota.gradeformatted) {
-                const parsed = parseFloat(
-                  String(itemComNota.gradeformatted)
-                    .replace(',', '.')
-                    .replace(/[^0-9.]/g, '')
-                );
-                if (!isNaN(parsed)) valor = parsed;
-              }
+                return acc + (isNaN(valor) ? 0 : Number(valor));
+              }, 0);
 
-              media = Number.isFinite(valor as number) ? (valor as number) : 0;
+              media = soma / atividades.length;
             }
+          }
+
+          // fallback final
+          if (!Number.isFinite(media as number)) {
+            media = 0;
+          }
 
             mapa[nome][cursoNome] = {
               media: Number.isFinite(Number(media))

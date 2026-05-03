@@ -52,7 +52,7 @@ const NotasPanel = ({
 
           {/* PROGRAMAS */}
           <select onChange={(e) => buscarAnos(Number(e.target.value))}>
-            <option value="">Selecione o Programa...</option>
+            <option value="">Selecione a Turma...</option>
             {programas.map((p: any) => (
               <option key={p.id} value={p.id}>{p.name}</option>
             ))}

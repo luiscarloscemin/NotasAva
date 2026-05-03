@@ -1,10 +1,59 @@
 import { useState } from 'react';
 import axios from 'axios';
 
+const MOODLE_URL = 'https://labinovaaps.avafiocruz.com.br';
+
 export default function Login({ onLoginSuccess }: { onLoginSuccess: (token: string) => void }) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
+
+  // 🔥 VALIDA PERMISSÃO (VERSÃO DEFINITIVA)
+  const validarPermissao = async (token: string) => {
+    // 🔹 1. pega dados básicos
+    const info = await axios.get(`${MOODLE_URL}/webservice/rest/server.php`, {
+      params: {
+        wstoken: token,
+        wsfunction: 'core_webservice_get_site_info',
+        moodlewsrestformat: 'json',
+      },
+    });
+
+    const userId = info.data?.userid;
+
+    // 🔥 2. verifica ADMIN REAL (campo oficial do Moodle)
+    let isAdmin = false;
+
+    try {
+      const userRes = await axios.get(`${MOODLE_URL}/webservice/rest/server.php`, {
+        params: {
+          wstoken: token,
+          wsfunction: 'core_user_get_users_by_field',
+          field: 'id',
+          'values[0]': userId,
+          moodlewsrestformat: 'json',
+        },
+      });
+
+      const user = userRes.data?.[0];
+      isAdmin = user?.siteadmin === 1;
+    } catch {
+      // ignora erro e segue fallback
+    }
+
+    // 🔹 3. fallback: bloquear apenas student
+    const roles = info.data?.userroles || [];
+
+    if (!roles || roles.length === 0) {
+      return true; // admin/manager geralmente cai aqui
+    }
+
+    const isStudent = roles.some(
+      (r: any) => String(r.shortname).toLowerCase() === 'student'
+    );
+
+    return isAdmin || !isStudent;
+  };
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -12,7 +61,7 @@ export default function Login({ onLoginSuccess }: { onLoginSuccess: (token: stri
 
     try {
       const response = await axios.get(
-        'https://labinovaaps.avafiocruz.com.br/login/token.php',
+        `${MOODLE_URL}/login/token.php`,
         {
           params: {
             username,
@@ -23,8 +72,18 @@ export default function Login({ onLoginSuccess }: { onLoginSuccess: (token: stri
       );
 
       if (response.data.token) {
-        localStorage.setItem('moodle_token', response.data.token);
-        onLoginSuccess(response.data.token);
+        const token = response.data.token;
+
+        // 🔥 valida acesso antes de entrar
+        const permitido = await validarPermissao(token);
+
+        if (!permitido) {
+          alert('Acesso negado: seu perfil não tem permissão para este sistema.');
+          return;
+        }
+
+        localStorage.setItem('moodle_token', token);
+        onLoginSuccess(token);
       } else {
         alert(response.data.error || 'Credenciais inválidas');
       }
@@ -38,7 +97,7 @@ export default function Login({ onLoginSuccess }: { onLoginSuccess: (token: stri
   return (
     <div style={styles.body}>
       <div style={styles.container}>
-        <h2 style={styles.title}>Entrar com sua conta Moodle</h2>
+        <h2 style={styles.title}>Acesse com as credenciais do AVA</h2>
 
         <form onSubmit={handleLogin}>
           <label style={styles.label}>Usuário</label>
