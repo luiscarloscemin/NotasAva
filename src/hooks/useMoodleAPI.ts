@@ -29,7 +29,9 @@ export const useMoodleAPI = (token: string | null) => {
 
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // =========================
   // PROGRAMAS
+  // =========================
   const buscarProgramas = useCallback(async (parentId: number) => {
     if (!token) return;
 
@@ -69,7 +71,9 @@ export const useMoodleAPI = (token: string | null) => {
     }
   }, [token]);
 
+  // =========================
   // ANOS
+  // =========================
   const buscarAnos = useCallback(async (parentId: number) => {
     if (!token) return;
 
@@ -106,7 +110,9 @@ export const useMoodleAPI = (token: string | null) => {
     }
   }, [token]);
 
+  // =========================
   // CURSOS
+  // =========================
   const buscarCursos = useCallback((categoryId: number) => {
     if (!token) return;
 
@@ -146,7 +152,9 @@ export const useMoodleAPI = (token: string | null) => {
     }, 300);
   }, [token]);
 
-  // 🔥 NOTAS CORRIGIDO DEFINITIVO
+  // =========================
+  // NOTAS (🔥 NOVA API)
+  // =========================
   useEffect(() => {
     if (!token || selectedCourses.length === 0) {
       setNotas([]);
@@ -157,14 +165,14 @@ export const useMoodleAPI = (token: string | null) => {
       setLoadingNotas(true);
 
       try {
+        const API_TOKEN = '9f099fa03aaeff7100b4e0ffcc0891d2';
+
         const responses = await Promise.all(
           selectedCourses.map((courseId) =>
-            axios.get(`${MOODLE_URL}/webservice/rest/server.php`, {
+            axios.get(`${MOODLE_URL}/custom_scripts/get_notas.php`, {
               params: {
-                wstoken: token,
-                wsfunction: 'gradereport_user_get_grade_items',
+                token: API_TOKEN,
                 courseid: courseId,
-                moodlewsrestformat: 'json',
               },
             })
           )
@@ -179,83 +187,30 @@ export const useMoodleAPI = (token: string | null) => {
             cursos.find((c) => String(c.id) === String(courseId))?.fullname ||
             `Curso ${courseId}`;
 
-          const users = res.data?.usergrades || [];
+          const users = res.data || [];
 
           users.forEach((user: any) => {
-            const nome = user.userfullname || 'Sem nome';
+            const id = user.id;
+            const nome = user.nome || 'Sem nome';
 
-            if (!mapa[nome]) {
-              mapa[nome] = { nome };
+            if (!mapa[id]) {
+              mapa[id] = {
+                id,
+                nome,
+                status: user.status,
+              };
             }
 
-          const itens = user.gradeitems || [];
+            const media = user.nota !== null ? Number(user.nota) : null;
 
-          // 🎯 tenta pegar TOTAL DO CURSO (mais confiável)
-          const itemCurso = itens.find((i: any) =>
-            i.itemtype === 'course' ||
-            String(i.itemname || '').toLowerCase().includes('total')
-          );
-
-          let media: number | null = null;
-
-          // ✅ usa nota final se existir
-          if (itemCurso && (itemCurso.graderaw !== null || itemCurso.gradeformatted)) {
-            let valor = itemCurso.graderaw;
-
-            if (valor === null || valor === undefined) {
-              valor = parseFloat(
-                String(itemCurso.gradeformatted || '0')
-                  .replace(',', '.')
-                  .replace(/[^0-9.]/g, '')
-              );
-            }
-
-            media = Number.isFinite(Number(valor)) ? Number(valor) : null;
-          }
-
-          // 🔁 fallback: média das atividades
-          if (media === null) {
-            const atividades = itens.filter(
-              (i: any) =>
-                i.itemtype === 'mod' &&
-                (i.graderaw !== null || i.gradeformatted !== null)
-            );
-
-            if (atividades.length > 0) {
-              const soma = atividades.reduce((acc: number, i: any) => {
-                let valor = i.graderaw;
-
-                if (valor === null || valor === undefined) {
-                  valor = parseFloat(
-                    String(i.gradeformatted || '0')
-                      .replace(',', '.')
-                      .replace(/[^0-9.]/g, '')
-                  );
-                }
-
-                return acc + (isNaN(valor) ? 0 : Number(valor));
-              }, 0);
-
-              media = soma / atividades.length;
-            }
-          }
-
-          // fallback final
-          if (!Number.isFinite(media as number)) {
-            media = 0;
-          }
-
-            mapa[nome][cursoNome] = {
-              media: Number.isFinite(Number(media))
-                ? Number(media).toFixed(2)
-                : '–',
-              postou: media > 0 ? 'Sim' : 'Não',
-              avaliado: media > 0 ? 'Sim' : 'Não',
+            mapa[id][cursoNome] = {
+              media: Number.isFinite(media) ? media.toFixed(2) : '–',
+              postou: media !== null ? 'Sim' : 'Não',
+              avaliado: media !== null ? 'Sim' : 'Não',
             };
           });
         });
 
-        // 🔥 garante todas as colunas
         Object.values(mapa).forEach((aluno: any) => {
           selectedCourses.forEach((courseId) => {
             const cursoNome =
@@ -272,7 +227,11 @@ export const useMoodleAPI = (token: string | null) => {
           });
         });
 
-        setNotas(Object.values(mapa));
+        const resultado = Object.values(mapa).sort((a: any, b: any) =>
+          a.nome.localeCompare(b.nome)
+        );
+
+        setNotas(resultado);
       } catch (error) {
         console.error('Erro ao buscar notas:', error);
         setNotas([]);

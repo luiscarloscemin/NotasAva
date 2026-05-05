@@ -10,6 +10,7 @@ export default function NotasTableResponsive({
   searchTerm = '',
   sortBy = 'nome',
   minGrade = 0,
+  statusFilter = 'todos',
   onCourseClick,
 }) {
 
@@ -28,7 +29,8 @@ export default function NotasTableResponsive({
     cursos,
     searchTerm,
     sortBy,
-    minGrade
+    minGrade,
+    statusFilter
   );
 
   // ORDEM DOS CURSOS
@@ -147,7 +149,7 @@ export default function NotasTableResponsive({
                         <div key={courseId} className="cell cell-grade">
                           {Number.isFinite(valor) ? (
                             <span className={`grade-badge ${getGradeColor(valor)}`}>
-                              {valor.toFixed(1)}
+                              {valor.toFixed(2)}
                             </span>
                           ) : (
                             <span className="grade-empty">–</span>
@@ -189,7 +191,7 @@ export default function NotasTableResponsive({
                     <div key={courseId} className="cell cell-grade">
                       {Number.isFinite(valor) ? (
                         <span className={`grade-badge ${getGradeColor(valor)}`}>
-                          {valor.toFixed(1)}
+                          {valor.toFixed(2)}
                         </span>
                       ) : (
                         <span className="grade-empty">–</span>

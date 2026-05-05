@@ -32,6 +32,7 @@ const NotasPanel = ({
   buscarCursos,
   toggleCurso
 }: NotasPanelProps) => {
+
   useEffect(() => {
     buscarProgramas(14);
   }, [buscarProgramas]);
@@ -42,6 +43,9 @@ const NotasPanel = ({
   >('nome_asc');
   const [minGrade, setMinGrade] = useState(0);
 
+  // 🔥 NOVO: filtro de status
+  const [statusFilter, setStatusFilter] = useState<'todos' | 'ativos' | 'suspensos'>('todos');
+
   return (
     <div className="notas-panel">
 
@@ -50,7 +54,6 @@ const NotasPanel = ({
 
         <div className="selectors-header">
 
-          {/* PROGRAMAS */}
           <select onChange={(e) => buscarAnos(Number(e.target.value))}>
             <option value="">Selecione a Turma...</option>
             {programas.map((p: any) => (
@@ -58,7 +61,6 @@ const NotasPanel = ({
             ))}
           </select>
 
-          {/* ANOS */}
           {anos.length > 0 && (
             <select onChange={(e) => buscarCursos(Number(e.target.value))}>
               <option value="">Selecione o Ano...</option>
@@ -68,11 +70,9 @@ const NotasPanel = ({
             </select>
           )}
 
-          {/* LIMPAR */}
           <button
             className="btn-clear"
             onClick={() => {
-              // limpa via toggle (remove todos)
               selectedCourses.forEach((id) => toggleCurso(id));
             }}
           >
@@ -81,20 +81,17 @@ const NotasPanel = ({
 
         </div>
 
-        {/* LOADING */}
         {loading && (
           <div className="loading-info">
             ⏳ Carregando informações...
           </div>
         )}
 
-        {/* CURSOS */}
         {cursos.length > 0 && (
           <CourseSelector
             cursos={cursos}
             selectedCourses={selectedCourses}
             setSelectedCourses={(ids: string[]) => {
-              // sincroniza com hook
               ids.forEach((id) => {
                 if (!selectedCourses.includes(id)) {
                   toggleCurso(id);
@@ -111,11 +108,10 @@ const NotasPanel = ({
         )}
       </div>
 
-      {/* CONTEÚDO */}
       {selectedCourses.length > 0 && (
         <div className="content-container">
 
-          {/* FILTROS */}
+          {/* 🔥 FILTROS */}
           <div className="filters-top">
             <FilterPanel
               notas={notas}
@@ -127,10 +123,14 @@ const NotasPanel = ({
               onCoursesChange={(ids: string[]) => {
                 ids.forEach((id) => toggleCurso(id));
               }}
+
+              // 🔥 NOVO
+              statusFilter={statusFilter}
+              onStatusChange={setStatusFilter}
             />
           </div>
 
-          {/* TABELA */}
+          {/* 🔥 TABELA */}
           <NotasTableResponsive
             notas={notas}
             selectedCourses={selectedCourses}
@@ -138,6 +138,7 @@ const NotasPanel = ({
             searchTerm={searchTerm}
             sortBy={sortBy}
             minGrade={minGrade}
+            statusFilter={statusFilter} // 🔥 NOVO
           />
 
         </div>

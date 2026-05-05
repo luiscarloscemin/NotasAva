@@ -6,7 +6,8 @@ export function useNotasOptimization(
   cursos: any[] = [],
   searchTerm: string = '',
   sortBy: 'nome_asc' | 'media_desc' = 'nome_asc',
-  minGrade: number = 0
+  minGrade: number = 0,
+  statusFilter: 'todos' | 'ativos' | 'suspensos' = 'todos' // 🔥 NOVO
 ) {
   const [debouncedSearch, setDebouncedSearch] = useState(searchTerm);
 
@@ -36,12 +37,18 @@ export function useNotasOptimization(
       .filter((r: any) => {
         if (!r?.nome) return false;
 
+        // 🔍 filtro por nome
         if (
           debouncedSearch &&
           !normalize(r.nome).includes(normalize(debouncedSearch))
         ) {
           return false;
         }
+
+        // 🔥 FILTRO POR STATUS (NOVO)
+        const status = Number(r.status);
+        if (statusFilter === 'ativos' && r.status !== 0) return false;
+        if (statusFilter === 'suspensos' && r.status !== 1) return false;
 
         return true;
       })
@@ -50,16 +57,16 @@ export function useNotasOptimization(
         let count = 0;
 
         selectedCourses.forEach((courseId) => {
-        const courseName = cursosMap[courseId];
-        const media = r?.[courseName]?.media;
+          const courseName = cursosMap[courseId];
+          const media = r?.[courseName]?.media;
 
-        const valor = parseFloat(media);
+          const valor = parseFloat(media);
 
-        if (!isNaN(valor)) {
-          soma += valor;
-          count++;
-        }
-      });
+          if (!isNaN(valor)) {
+            soma += valor;
+            count++;
+          }
+        });
 
         return {
           ...r,
@@ -67,6 +74,7 @@ export function useNotasOptimization(
         };
       });
 
+    // 🔥 filtro por nota mínima
     if (minGrade > 0) {
       result = result.filter(
         (r) =>
@@ -75,6 +83,7 @@ export function useNotasOptimization(
       );
     }
 
+    // 🔥 ordenação
     result = [...result].sort((a, b) => {
       const nomeA = normalize(a.nome);
       const nomeB = normalize(b.nome);
@@ -91,7 +100,15 @@ export function useNotasOptimization(
     });
 
     return result;
-  }, [notas, selectedCourses, debouncedSearch, sortBy, minGrade, cursosMap]);
+  }, [
+    notas,
+    selectedCourses,
+    debouncedSearch,
+    sortBy,
+    minGrade,
+    cursosMap,
+    statusFilter // 🔥 IMPORTANTE
+  ]);
 
   const getGradeColor = useCallback((media: number) => {
     if (media >= 8) return 'excellent';
