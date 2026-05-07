@@ -14,12 +14,14 @@ export const useMoodleAPI = (token: string | null) => {
   const [anos, setAnos] = useState<any[]>([]);
   const [cursos, setCursos] = useState<any[]>([]);
   const [notas, setNotas] = useState<any[]>([]);
+  const [envios, setEnvios] = useState<any[]>([]); // 🔥 NOVO
   const [selectedCourses, setSelectedCourses] = useState<string[]>([]);
 
   const [loadingProgramas, setLoadingProgramas] = useState(false);
   const [loadingAnos, setLoadingAnos] = useState(false);
   const [loadingCursos, setLoadingCursos] = useState(false);
   const [loadingNotas, setLoadingNotas] = useState(false);
+  const [loadingEnvios, setLoadingEnvios] = useState(false); // 🔥 NOVO
 
   const cache = useRef<CacheType>({
     programas: {},
@@ -63,6 +65,7 @@ export const useMoodleAPI = (token: string | null) => {
       setAnos([]);
       setCursos([]);
       setNotas([]);
+      setEnvios([]); // 🔥 LIMPA TAMBÉM
       setSelectedCourses([]);
     } catch (e) {
       console.error(e);
@@ -102,6 +105,7 @@ export const useMoodleAPI = (token: string | null) => {
       setAnos(data);
       setCursos([]);
       setNotas([]);
+      setEnvios([]); // 🔥
       setSelectedCourses([]);
     } catch (e) {
       console.error(e);
@@ -143,6 +147,7 @@ export const useMoodleAPI = (token: string | null) => {
 
         setCursos(data);
         setNotas([]);
+        setEnvios([]); // 🔥
         setSelectedCourses([]);
       } catch (e) {
         console.error(e);
@@ -153,7 +158,7 @@ export const useMoodleAPI = (token: string | null) => {
   }, [token]);
 
   // =========================
-  // NOTAS (🔥 NOVA API)
+  // NOTAS
   // =========================
   useEffect(() => {
     if (!token || selectedCourses.length === 0) {
@@ -170,10 +175,7 @@ export const useMoodleAPI = (token: string | null) => {
         const responses = await Promise.all(
           selectedCourses.map((courseId) =>
             axios.get(`${MOODLE_URL}/custom_scripts/get_notas.php`, {
-              params: {
-                token: API_TOKEN,
-                courseid: courseId,
-              },
+              params: { token: API_TOKEN, courseid: courseId },
             })
           )
         );
@@ -187,53 +189,24 @@ export const useMoodleAPI = (token: string | null) => {
             cursos.find((c) => String(c.id) === String(courseId))?.fullname ||
             `Curso ${courseId}`;
 
-          const users = res.data || [];
-
-          users.forEach((user: any) => {
-            const id = user.id;
-            const nome = user.nome || 'Sem nome';
-
-            if (!mapa[id]) {
-              mapa[id] = {
-                id,
-                nome,
+          (res.data || []).forEach((user: any) => {
+            if (!mapa[user.id]) {
+              mapa[user.id] = {
+                id: user.id,
+                nome: user.nome,
                 status: user.status,
               };
             }
 
-            const media = user.nota !== null ? Number(user.nota) : null;
-
-            mapa[id][cursoNome] = {
-              media: Number.isFinite(media) ? media.toFixed(2) : '–',
-              postou: media !== null ? 'Sim' : 'Não',
-              avaliado: media !== null ? 'Sim' : 'Não',
+            mapa[user.id][cursoNome] = {
+              media: user.nota ?? '–',
             };
           });
         });
 
-        Object.values(mapa).forEach((aluno: any) => {
-          selectedCourses.forEach((courseId) => {
-            const cursoNome =
-              cursos.find((c) => String(c.id) === String(courseId))?.fullname ||
-              `Curso ${courseId}`;
-
-            if (!aluno[cursoNome]) {
-              aluno[cursoNome] = {
-                media: '–',
-                postou: 'Não',
-                avaliado: 'Não',
-              };
-            }
-          });
-        });
-
-        const resultado = Object.values(mapa).sort((a: any, b: any) =>
-          a.nome.localeCompare(b.nome)
-        );
-
-        setNotas(resultado);
-      } catch (error) {
-        console.error('Erro ao buscar notas:', error);
+        setNotas(Object.values(mapa));
+      } catch (e) {
+        console.error(e);
         setNotas([]);
       } finally {
         setLoadingNotas(false);
@@ -242,6 +215,44 @@ export const useMoodleAPI = (token: string | null) => {
 
     fetchNotas();
   }, [selectedCourses, cursos, token]);
+
+  // =========================
+  // 🔥 ENVIO (NOVO)
+  // =========================
+  useEffect(() => {
+    if (!token || selectedCourses.length === 0) {
+      setEnvios([]);
+      return;
+    }
+
+    const fetchEnvios = async () => {
+      setLoadingEnvios(true);
+
+      try {
+        const API_TOKEN = '9f099fa03aaeff7100b4e0ffcc0891d2';
+
+        const res = await axios.get(
+          `${MOODLE_URL}/custom_scripts/envios.php`,
+          {
+            params: {
+              token: API_TOKEN,
+              courses: selectedCourses.join(',')
+            }
+          }
+        );
+
+        setEnvios(res.data || []);
+
+      } catch (error) {
+        console.error('Erro ao buscar envios:', error);
+        setEnvios([]);
+      } finally {
+        setLoadingEnvios(false);
+      }
+    };
+
+    fetchEnvios();
+  }, [selectedCourses]);
 
   const toggleCurso = (id: string) => {
     setSelectedCourses((prev) =>
@@ -256,11 +267,13 @@ export const useMoodleAPI = (token: string | null) => {
     anos,
     cursos,
     notas,
+    envios, // 🔥
     selectedCourses,
     loadingProgramas,
     loadingAnos,
     loadingCursos,
     loadingNotas,
+    loadingEnvios, // 🔥
     buscarProgramas,
     buscarAnos,
     buscarCursos,

@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Login from './Login';
 import Sidebar from './components/Sidebar';
 import NotasPanel from './components/NotasPanel';
 import { useMoodleAPI } from './hooks/useMoodleAPI';
+import EnviosPanel from './components/EnviosPanel';
 import './styles/App.css';
 
 function App() {
@@ -18,7 +19,7 @@ function App() {
     anos,
     cursos,
     notas,
-    selectedCourses,
+    selectedCourses, // 👈 continua sendo usado em NOTAS
     loadingProgramas,
     loadingAnos,
     loadingCursos,
@@ -26,7 +27,7 @@ function App() {
     buscarProgramas,
     buscarAnos,
     buscarCursos,
-    toggleCurso
+    toggleCurso // 👈 continua sendo usado em NOTAS
   } = useMoodleAPI(token);
 
   const loading =
@@ -34,6 +35,24 @@ function App() {
     loadingAnos ||
     loadingCursos ||
     loadingNotas;
+
+  // 🔥 NOVO ESTADO (ISOLADO PARA RELATÓRIOS)
+  const [selectedCoursesRel, setSelectedCoursesRel] = useState<string[]>([]);
+
+  const toggleCursoRel = (curso: string) => {
+    setSelectedCoursesRel((prev) =>
+      prev.includes(curso)
+        ? prev.filter((c) => c !== curso)
+        : [...prev, curso]
+    );
+  };
+
+  // 🔥 CARREGA PROGRAMAS
+  useEffect(() => {
+    if (token) {
+      buscarProgramas();
+    }
+  }, [token]);
 
   const handleLogout = () => {
     localStorage.clear();
@@ -62,15 +81,11 @@ function App() {
       />
 
       <main className="main-content">
-        <header className="app-header">
-          <button onClick={() => setSidebarOpen(!sidebarOpen)}>
-            ☰
-          </button>
-          <h1>Acompanhamento de Notas</h1>
-        </header>
+        
 
         <div className="content-wrapper">
 
+          {/* ✅ NOTAS (SEM ALTERAÇÃO) */}
           {activeMenu === 'notas' && (
             <NotasPanel
               programas={programas}
@@ -94,11 +109,21 @@ function App() {
             </div>
           )}
 
+          {/* 🔥 RELATÓRIOS (AGORA INDEPENDENTE) */}
           {activeMenu === 'relatorios' && (
-            <div className="panel">
-              <h2>Relatórios</h2>
-              <p>Em desenvolvimento</p>
-            </div>
+            <EnviosPanel
+             
+              programas={programas}
+              anos={anos}
+              cursos={cursos}
+              notas={notas}
+              selectedCourses={selectedCoursesRel}   // 👈 AGORA SEPARADO
+              loading={loading}
+              buscarProgramas={buscarProgramas}
+              buscarAnos={buscarAnos}
+              buscarCursos={buscarCursos}
+              toggleCurso={toggleCursoRel}           // 👈 AGORA SEPARADO
+            />
           )}
 
         </div>
